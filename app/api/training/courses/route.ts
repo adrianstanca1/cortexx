@@ -30,9 +30,12 @@ export const GET = withRoute(
 )
 
 export const POST = withRoute(
-  async ({ req, userId }) => {
+  async ({ req, userId, orgId }) => {
     const limited = await enforceRateLimit(req, 'write', userId)
     if (limited) return limited
+    // Org scoping must not depend on MULTITENANT_ENFORCED: the detail/update/
+    // delete routes always match organizationId, even when the global flag is off.
+    if (!orgId) return NextResponse.json({ error: 'Organisation context required' }, { status: 400 })
 
     const body = await req.json()
     const name = String(body.name || '').trim()
@@ -49,6 +52,7 @@ export const POST = withRoute(
 
     try {
       const data: Prisma.TrainingCourseUncheckedCreateInput = {
+        organizationId: orgId,
         name,
         code: body.code?.toString().trim() ? body.code.toString().trim() : null,
         provider: body.provider?.toString().trim() ? body.provider.toString().trim() : null,
