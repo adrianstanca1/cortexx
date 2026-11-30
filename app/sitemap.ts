@@ -12,9 +12,11 @@ const HELP_SLUGS = ['getting-started', 'team-roles', 'ai-tools', 'billing', 'sec
  * auth and isn't crawlable anyway.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Server-only variable: NEXT_PUBLIC_* is inlined at build time and would
+  // freeze a build-host origin into request-time sitemap entries.
   const SITE_URL = (
     process.env.NEXTAUTH_URL ||
-    (process.env as Record<string, string | undefined>).NEXT_PUBLIC_SITE_URL ||
+    process.env.CORTEX_SITE_URL ||
     FALLBACK_SITE_URL
   ).replace(/\/$/, '')
   const base = [
@@ -32,6 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
     changeFrequency: 'monthly' as const,
   }))
-  const entries = [...base, ...help]
-  return entries.map(entry => ({ ...entry, lastModified: new Date() }))
+  // No lastModified: with force-dynamic, request time is not page modification
+  // time and would produce a fresh timestamp on every sitemap request.
+  return [...base, ...help]
 }

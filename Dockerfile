@@ -24,6 +24,7 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOSTNAME=0.0.0.0 \
     AUTH_TRUST_HOST=true \
+    CORTEX_SITE_URL=https://cortexbuildpro.tech \
     DATABASE_URL=postgresql://preview:preview@127.0.0.1:5432/preview \
     UPLOAD_DIR=/tmp/cortexx-uploads
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*

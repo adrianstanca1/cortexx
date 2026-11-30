@@ -1,5 +1,9 @@
 node_modules
 **/node_modules
+# Dockerfile-app copies the prebuilt standalone bundle, which carries its own
+# node_modules. Keep them in the build context despite the broad rule above.
+!.next/standalone/node_modules
+!.next/standalone/**/node_modules
 .next/cache
 **/.next/cache
 .git
