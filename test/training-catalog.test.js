@@ -123,7 +123,7 @@ function loadCertificationList(prisma) {
 
 const params = id => ({ params: Promise.resolve({ id }) })
 
-test('course detail GET binds the decoded id to the active organization', async () => {
+test('course detail GET binds framework-decoded ids to the active organization', async () => {
   reset()
   const prisma = makePrisma({ id: 'course-1', name: 'SMSTS' })
   const { GET } = loadCourseDetail(prisma)
@@ -135,9 +135,39 @@ test('course detail GET binds the decoded id to the active organization', async 
   assert.equal(missing.status, 404)
   deepEqual(calls.findUnique[0].where, { id: 'course-9', organizationId: ORG_ID })
 
-  const response = await GET(emptyRequest(), params('c%2F123'))
+  // withRoute already decodes params; decoding again would corrupt an id
+  // containing a literal percent sign.
+  const literalPercent = await GET(emptyRequest(), params('a%b'))
+  assert.equal(literalPercent.status, 404)
+  deepEqual(calls.findUnique[1].where, { id: 'a%b', organizationId: ORG_ID })
+
+  // Only the raw pathname fallback remains percent-encoded.
+  const encodedPath = { ...emptyRequest(), nextUrl: { pathname: '/api/training/courses/c%2F123' } }
+  const response = await GET(encodedPath, { params: Promise.resolve({}) })
   assert.equal(response.status, 200)
-  deepEqual(calls.findUnique[1].where, { id: 'c/123', organizationId: ORG_ID })
+  deepEqual(calls.findUnique[2].where, { id: 'c/123', organizationId: ORG_ID })
+})
+
+test('course creation stores the active organization so detail/edit/delete routes can find it', async () => {
+  reset()
+  const prisma = makePrisma({ id: 'course-1', name: 'SMSTS', organizationId: ORG_ID })
+  const { POST } = loadCourseList(prisma)
+  const req = {
+    url: 'http://localhost/api/training/courses',
+    nextUrl: { pathname: '/api/training/courses' },
+    headers: { get: () => null },
+    json: async () => ({ name: 'SMSTS', category: 'safety' }),
+  }
+  const created = await POST(req, { params: Promise.resolve({}) })
+  assert.equal(created.status, 201)
+  assert.equal(calls.create[0].data.organizationId, ORG_ID)
+
+  // The org-scoped detail handler must find the row the create handler wrote,
+  // even when MULTITENANT_ENFORCED is off (the unit mock does not inject orgId).
+  const { GET } = loadCourseDetail(prisma)
+  const detail = await GET({ ...req, nextUrl: { pathname: '/api/training/courses/course-1' } }, params('course-1'))
+  assert.equal(detail.status, 200)
+  deepEqual(calls.findUnique[0].where, { id: 'course-1', organizationId: ORG_ID })
 })
 
 test('course PATCH validates input, atomically scopes the update, and records an audit event', async () => {
@@ -156,6 +186,10 @@ test('course PATCH validates input, atomically scopes the update, and records an
   assert.equal(calls.audit.length, 1)
   assert.equal(calls.audit[0].data.action, 'trainingCourse.update')
   assert.equal(calls.audit[0].data.organizationId, ORG_ID)
+
+  const notArchived = await PATCH(jsonRequest({ archived: 'false' }), params('course-1'))
+  assert.equal(notArchived.status, 200)
+  assert.equal(calls.update[1].data.archivedAt, null)
 })
 
 test('course DELETE removes by org-bound id and audits inside the same transaction', async () => {

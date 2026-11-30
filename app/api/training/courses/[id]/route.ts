@@ -11,7 +11,11 @@ export const dynamic = 'force-dynamic'
 const COURSE_CATEGORIES = ['safety', 'technical', 'management', 'first_aid', 'environmental', 'other'] as const
 
 function courseIdFrom(req: NextRequest, params: Record<string, string>): string | null {
-  return decodePathSegment(params.id || req.nextUrl.pathname.split('/').pop()) || null
+  // withRoute params are already framework-decoded; only the raw pathname
+  // fallback needs decodePathSegment. Double-decoding here corrupts ids
+  // containing a literal percent sign.
+  const id = params.id || decodePathSegment(req.nextUrl.pathname.split('/').pop() || '')
+  return id || null
 }
 
 function parseValidityDays(value: unknown): number | null | undefined {
@@ -74,7 +78,9 @@ export const PATCH = withRoute(
         data[field] = value ? value : null
       }
     }
-    if (body.archived !== undefined) data.archivedAt = body.archived ? new Date() : null
+    if (body.archived !== undefined) {
+      data.archivedAt = body.archived === true || body.archived === 'true' ? new Date() : null
+    }
 
     const meta = requestMeta(req)
     try {
