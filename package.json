@@ -63,7 +63,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.0",
-    "@capacitor/ios": "^8.6.2",
+    "@capacitor/ios": "^9.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@sentry/nextjs": "^11.16.0",
